@@ -1,5 +1,7 @@
+from fastapi import FastAPI, HTTPException, Query
 
-from fastapi import FastAPI
+from app.models import FeatureVectorChurn
+from app.dataset import load_dataset, load_dataset_rows
 
 app = FastAPI(
     title="ML Churn Service",

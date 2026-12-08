@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from app.schemas import DatasetRowChurn
+from app.models import DatasetRowChurn
 
 
 # Путь к датасету относительно корня проекта
