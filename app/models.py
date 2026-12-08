@@ -1,26 +1,29 @@
+from pathlib import Path
+from datetime import datetime, timezone
 
-from pydantic import BaseModel, ConfigDict
-
-
-class FeatureVectorChurn(BaseModel):
-    """Features used for customer churn prediction."""
-
-    model_config = ConfigDict(
-        str_strip_whitespace=True
-    )
-
-    monthly_fee: float
-    usage_hours: float
-    support_requests: int
-    account_age_months: int
-    failed_payments: int
-    region: str
-    device_type: str
-    payment_method: str
-    autopay_enabled: int
+import joblib
 
 
-class DatasetRowChurn(FeatureVectorChurn):
-    """Training dataset row with churn target."""
+MODEL_DIR = Path(__file__).resolve().parent.parent / "models"
+MODEL_PATH = MODEL_DIR / "churn_model.joblib"
 
-    churn: int
+
+def save_churn_model(model, metrics):
+    MODEL_DIR.mkdir(parents=True, exist_ok=True)
+
+    model_data = {
+        "model": model,
+        "trained_at": datetime.now(timezone.utc).isoformat(),
+        "metrics": metrics
+    }
+
+    joblib.dump(model_data, MODEL_PATH)
+
+    return model_data
+
+
+def load_churn_model():
+    if not MODEL_PATH.exists():
+        return None
+
+    return joblib.load(MODEL_PATH)
