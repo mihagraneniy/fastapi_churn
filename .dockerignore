@@ -1,0 +1,15 @@
+.git
+.github
+.devcontainer
+.vscode
+.venv
+venv
+__pycache__/
+*.py[cod]
+.pytest_cache
+.coverage
+htmlcov
+reports
+models
+tests
+*.md

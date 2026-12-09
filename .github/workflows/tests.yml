@@ -1,0 +1,89 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Run tests with coverage
+        run: >
+          pytest
+          --cov=app
+          --cov-report=term-missing
+          --cov-report=xml:reports/coverage.xml
+          --cov-report=html:reports/htmlcov
+          --junitxml=reports/junit.xml
+          --cov-fail-under=80
+
+      - name: Coverage summary
+        if: always()
+        run: |
+          echo "## Coverage" >> "$GITHUB_STEP_SUMMARY"
+          coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: reports/
+
+  docker:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t churn-service .
+
+      - name: Start container
+        run: docker run -d --name churn -p 8000:8000 churn-service
+
+      - name: Wait for /health
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health; then exit 0; fi
+            sleep 2
+          done
+          echo "Service did not become healthy" && exit 1
+
+      - name: Smoke test endpoints inside container
+        run: |
+          set -e
+          curl -fsS http://127.0.0.1:8000/docs > /dev/null
+          curl -fsS -X POST http://127.0.0.1:8000/model/train \
+            -H "Content-Type: application/json" \
+            -d '{"model_type": "logreg"}'
+          echo
+          curl -fsS -X POST http://127.0.0.1:8000/predict \
+            -H "Content-Type: application/json" \
+            -d '{"monthly_fee": 49.99, "usage_hours": 12.5, "support_requests": 4, "account_age_months": 3, "failed_payments": 2, "region": "america", "device_type": "mobile", "payment_method": "card", "autopay_enabled": 0}'
+          echo
+          curl -fsS http://127.0.0.1:8000/health | grep -q '"status":"ok"'
+
+      - name: Container logs
+        if: always()
+        run: docker logs churn
